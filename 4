@@ -1,0 +1,71 @@
+import tensorflow as tf
+from tensorflow.keras import layers, models
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Load and preprocess dataset (MNIST)
+(x_train, _), (x_test, _) = tf.keras.datasets.mnist.load_data()
+x_train = x_train.astype("float32") / 255.0
+x_test = x_test.astype("float32") / 255.0
+
+# Flatten images to 1D vector (28*28 = 784)
+x_train = x_train.reshape((len(x_train), np.prod(x_train.shape[1:])))
+x_test = x_test.reshape((len(x_test), np.prod(x_test.shape[1:])))
+
+input_dim = 784     # input size
+encoding_dim = 64   # compressed representation size
+
+encoder = models.Sequential([
+    layers.Input(shape=(input_dim,)),
+    layers.Dense(256, activation='relu'),
+    layers.Dense(128, activation='relu'),
+    layers.Dense(encoding_dim, activation='relu')
+])
+
+# Decoder
+decoder = models.Sequential([
+    layers.Input(shape=(encoding_dim,)),
+    layers.Dense(128, activation='relu'),
+    layers.Dense(256, activation='relu'),
+    layers.Dense(input_dim, activation='sigmoid')
+])
+
+autoencoder = models.Sequential([encoder, decoder])
+
+autoencoder.compile(optimizer='adam', loss='binary_crossentropy')
+
+# Train model
+autoencoder.fit(
+    x_train, x_train,
+    epochs=10,
+    batch_size=256,
+    shuffle=True,
+    validation_data=(x_test, x_test)
+)
+
+encoded_imgs = encoder.predict(x_test)
+decoded_imgs = decoder.predict(encoded_imgs)
+
+# Display original, encoded, and reconstructed images
+n = 5
+plt.figure(figsize=(12, 4))
+for i in range(n):
+    # Original
+    ax = plt.subplot(3, n, i + 1)
+    plt.imshow(x_test[i].reshape(28, 28), cmap='gray')
+    plt.title("Original")
+    plt.axis("off")
+
+    # Encoded (reshaped to a square for visualization)
+    ax = plt.subplot(3, n, i + 1 + n)
+    plt.imshow(encoded_imgs[i].reshape(8, 8), cmap='gray')
+    plt.title("Compressed")
+    plt.axis("off")
+
+    # Reconstructed
+    ax = plt.subplot(3, n, i + 1 + 2 * n)
+    plt.imshow(decoded_imgs[i].reshape(28, 28), cmap='gray')
+    plt.title("Reconstructed")
+    plt.axis("off")
+plt.tight_layout()
+plt.show()
